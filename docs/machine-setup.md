@@ -15,8 +15,8 @@ Credentials must cover `theNickNance` and `BenaliHQ` private repos.
 ## 2. Agent config
 
 ```bash
-gh repo clone theNickNance/claude-code-setup ~/Projects/Personal/Tooling/claude-code-setup
-cd ~/Projects/Personal/Tooling/claude-code-setup
+gh repo clone theNickNance/agent-setup ~/Projects/Personal/Tooling/agent-setup
+cd ~/Projects/Personal/Tooling/agent-setup
 ./install.sh all
 ```
 
