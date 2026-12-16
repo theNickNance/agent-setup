@@ -72,6 +72,7 @@ throat-clearing.
 - Verify before reporting done.
 - Time-box exploration. If you can't find something in a few tries, surface what you have and ask.
 - Deliverables are local files, not Artifacts. Put them where they belong in the repo; ask if the location isn't clear.
+- A durable rule goes in the matching AGENTS.md, not only in private memory. Other providers can't read your memory.
 
 ## Managing Up
 
