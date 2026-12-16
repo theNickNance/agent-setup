@@ -1,6 +1,6 @@
 ---
 name: managing-up
-description: Review the session for friction — repeated tool failures, silent workarounds, guessed decisions, missing information — log it, and present the issues to Nick with concrete asks. Use at session wrap-up, when the user asks "what's slowing you down / what do you need from me", or whenever the two-strike rule in the global CLAUDE.md trips.
+description: Review the session for friction — repeated tool failures, silent workarounds, guessed decisions, missing information — log it, and present the issues to Nick with concrete asks. Use at session wrap-up, when the user asks "what's slowing you down / what do you need from me", or whenever the two-strike rule in the global AGENTS.md trips.
 ---
 
 # Managing up
@@ -18,7 +18,7 @@ into a short, actionable list.
      way is broken.
    - **Guessed decisions** — calls made without information Nick could
      supply in seconds (a setting, a credential, which file an export is).
-   - **Stale rituals** — steps in a CLAUDE.md that no longer match how the
+   - **Stale rituals** — steps in an AGENTS.md that no longer match how the
      work actually goes.
 2. Log it. In a repo with `FRICTION.md` at root, update it: add new
    entries, move fixed ones to **FIXED** with a date and what the fix was,
@@ -38,5 +38,5 @@ into a short, actionable list.
 - A problem worked around three times without being logged is itself a
   friction entry.
 - Never pad the list. An empty review is a valid result; say so and stop.
-- Fixes that change tooling or rituals update the matching CLAUDE.md in
+- Fixes that change tooling or rituals update the matching AGENTS.md in
   the same change, so ritual and reality never drift.
