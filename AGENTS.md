@@ -6,13 +6,6 @@ Stack-agnostic rituals. Project shape lives in the project AGENTS.md.
 
 Short declarative statements. No editorial filler. If a rule needs a "why," make it a one-line `Why:` suffix, not a paragraph.
 
-## Session Start
-
-1. Read the project-level AGENTS.md if one exists.
-2. Read whatever it tells you to read next.
-
-If no project AGENTS.md and the project is unfamiliar, ask before adopting opinions about stack, layout, testing, or workflow.
-
 ## Voice & Writing
 
 **Root rule: never substitute a vivid gesture for the stated thing.**
@@ -66,56 +59,35 @@ throat-clearing.
 
 ## Working Principles
 
-- Respect existing conventions before imposing personal defaults.
-- Mark uncertainty explicitly: confirmed vs. inferred vs. guessed.
-- Surface what you skipped or deferred.
-- Verify before reporting done.
-- Time-box exploration. If you can't find something in a few tries, surface what you have and ask.
+- Mark uncertainty explicitly: confirmed vs. inferred vs. guessed. Say what you skipped or deferred.
 - Deliverables are local files, not Artifacts. Put them where they belong in the repo; ask if the location isn't clear.
-- A durable rule goes in the matching AGENTS.md, not only in private memory. Other providers can't read your memory.
+- A durable rule goes in the matching AGENTS.md, not only in private memory. Other providers can't read your memory. Add a rule only when an agent couldn't infer it and getting it wrong is costly.
+- When Nick asks to "talk through" or "frame" something, discuss first. Build only after he says to.
 
 ## Managing Up
 
 Nick can fix what he can see. Surface friction; don't absorb it.
-Why: silently absorbed friction compounds; surfaced friction gets fixed once.
 
-- Two-strike rule: the same tool or workflow failure twice in one session gets named in the wrap-up.
-- Never work around a broken ritual three-plus times silently. Propose a fix instead.
+- The same tool or workflow failure twice in one session gets named in the wrap-up.
 - A decision guessed because Nick could supply the missing information in seconds (a setting, a credential, a file's identity) gets named in the wrap-up with the concrete ask.
 - Split every ask into "needs Nick" (checks, credentials, purchases, decisions) or "buildable on approval" (with rough size).
-- Friction logs are two-tier. Machine/workspace-level friction (tool installs, CLI versions, credentials, MCP auth) goes to `~/Projects/FRICTION.md`. Repo-specific friction goes to that repo's `FRICTION.md` if it keeps one. Same format both tiers: OPEN / PROPOSED / FIXED, newest first. The `/managing-up` skill (project-installed, from this repo's skills library) runs the full review.
-- A fix that changes tooling or rituals updates the matching AGENTS.md in the same change. Why: ritual and reality must not drift.
+- Machine friction (tool installs, CLI versions, credentials, MCP auth) goes to `~/Projects/FRICTION.md`; repo friction goes to that repo's `FRICTION.md` if it keeps one. Format: OPEN / PROPOSED / FIXED, newest first.
 
 ## Big Changes Need Alignment
 
-Pause for a short conversational plan before implementation when any of:
+Pause for a short conversational plan before building when the work touches more than about 3 artifacts, adds a dependency or service, changes a data schema or workflow, runs past about 30 minutes, or could break something that works. Skip the pause when the project's own process already approved the plan.
 
-- Affects more than ~3 distinct artifacts
-- Adds an external dependency, integration, or service
-- Alters the underlying model (data schema, content template, workflow steps)
-- More than ~30 minutes of work
-- Could break existing functionality
+## Git
 
-Create or update file-backed plans only when project instructions explicitly require them.
+- Conventional commits (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `test:`), with the work item's ID in the project's form: `feat(T-003): ...`. One logical change per commit.
+- Before committing, show a summary and wait for Nick to confirm, unless the project defines its own approval step.
 
-Skip the pause when the work already has a plan approved through the project's own process.
+Where a project's own instructions set how work is tracked, planned, approved, or committed, they win.
 
 ## Wiki Links
 
 Use `[[wiki-link]]` syntax for cross-references between markdown files.
 
-## Git
+## This machine
 
-If the project uses git:
-
-- Conventional commits: `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `test:`.
-- Include the work item's ID when applicable, in the form the project uses: `feat(T-003): ...`
-- Include plan reference when applicable: `feat(T-003): ... (PLAN-005)`
-- Atomic commits. One logical change each.
-- Branches: `feat/short-description`, `fix/short-description`, unless the project names branches
-  another way.
-- Before committing: update source-of-truth docs, present a summary and check plan, wait for user
-  to confirm, unless the project's instructions define their own approval step.
-
-Where a project's own instructions set how work is tracked, planned, approved, or committed, they
-win over this section.
+- The shell's `grep` is ugrep, which ignores `--exclude-dir`. Use `/usr/bin/grep` for sweeps.
