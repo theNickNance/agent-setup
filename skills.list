@@ -1,0 +1,16 @@
+# Skills linked into every provider's skills folder (see providers.conf).
+# One per line: name, then the source folder (it holds SKILL.md).
+# The factory skills are here until Linear PLAT-162 moves them into Agent Base.
+#
+# name                  source
+backlog-runner          ~/Projects/Benali/Products/benali-factory/backlog-runner
+benali-app-design       ~/Projects/Benali/Business/benali-design/apps
+benali-brand-design     ~/Projects/Benali/Business/benali-design/brand
+benali-business-design  ~/Projects/Benali/Business/benali-design/business
+desk-go-live            ~/Projects/Benali/Products/benali-factory/desk-go-live
+desk-local-release      ~/Projects/Benali/Products/benali-factory/desk-local-release
+orchestrator            ~/Projects/Benali/Products/benali-factory/orchestrator
+plan-issue              ~/Projects/Benali/Products/benali-factory/plan-issue
+release                 ~/Projects/Benali/Products/benali-factory/release
+staging-review          ~/Projects/Benali/Products/benali-factory/staging-review
+triage-sweep            ~/Projects/Benali/Products/benali-factory/triage-sweep

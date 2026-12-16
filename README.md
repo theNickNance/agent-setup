@@ -1,124 +1,78 @@
 # Agent Config Setup
 
-A unified configuration repo for Claude Code, Codex, and OpenCode.
+Nick's personal agent setup for Claude Code, Codex, OpenCode, and Gemini (Antigravity).
 
-The goal is one source of truth for durable agent behavior:
+It holds one global rules file and one list of shared skills. `install.sh` links both into each provider, so every agent works from the same instructions.
 
-- shared global rituals
-- shared project profiles
-- shared templates
-- platform-specific install adapters
+This repo is personal setup only. The Benali software factory keeps its own rules in the workspace's `AGENTS.md` files and in `benali-factory`, and the factory skills check those themselves (Linear PLAT-199). Don't put factory rules here.
 
-## Repository Shape
+## Repository shape
 
 ```text
-AGENTS.md                         # Shared global rules for AGENTS.md platforms
-CLAUDE.md                         # Shared global rules for Claude Code
-install.sh                        # Installer for Claude, Codex, OpenCode, or all
-skills/                           # Shared agent skills / slash workflows
-  plan/SKILL.md
-  tasks/SKILL.md
-  adr/SKILL.md
-  review/SKILL.md
-  init-docs/SKILL.md
-  tdd/SKILL.md
-  design-ingest/SKILL.md
-templates/
-  design_system.md                # Shared frontend design-system template
-profiles/
-  generic/
-    AGENTS.md
-    CLAUDE.md
-  nextjs-webapp/
-    AGENTS.md
-    CLAUDE.md
-    design_system.md
-platforms/
-  codex/
-    config.snippet.toml
-  opencode/
-    opencode.json
-    commands/*.md
-    templates/design_system.md
+AGENTS.md          # The global rules, for every provider
+providers.conf     # Where each provider reads global rules and skills
+skills.list        # Skills linked into every provider's skills folder
+install.sh         # Links everything; `doctor` checks it
+skills/            # Workflow skills: source material for projects, never global
+templates/         # design_system.md, linked into Claude, Codex, and OpenCode
+profiles/          # Project AGENTS.md starters (generic, nextjs-webapp)
+platforms/         # Provider-specific extras (Codex config, OpenCode commands)
+docs/              # Machine setup and workspace context
 ```
 
 ## Install
 
-Install one platform:
-
 ```bash
-./install.sh claude
-./install.sh codex
-./install.sh opencode
+./install.sh            # link every provider
+./install.sh gemini     # link one provider
+./install.sh --dry-run  # show what would change
+./install.sh doctor     # check every link; changes nothing
 ```
 
-Install everything:
+`install.sh` links instead of copying. A link can't drift: editing `~/.claude/CLAUDE.md` edits `AGENTS.md` here, so commit that change in this repo.
 
-```bash
-./install.sh all
-```
+If a regular file sits where a link should go, `install.sh` moves it to `<name>.bak-<time>` first. It never touches a real folder in a skill link's place. `doctor` reports it as `BLOCKED` instead.
 
-Preview or verify:
+## Providers
 
-```bash
-./install.sh --dry-run all
-./install.sh --verify all
-./install.sh --sync all
-```
+`providers.conf` is the only place that knows each provider's paths:
 
-Default behavior is backward-compatible:
+| Provider | Global rules | Skills |
+|---|---|---|
+| Claude | `~/.claude/CLAUDE.md` | `~/.claude/skills` |
+| Codex | `~/.codex/AGENTS.md` | `~/.agents/skills` |
+| OpenCode | `~/.config/opencode/AGENTS.md` | none |
+| Gemini | `~/.gemini/GEMINI.md` | `~/.gemini/config/skills` |
 
-```bash
-./install.sh
-```
+These paths were checked with canary files on 2026-12-16 (Linear PLAT-194). If a provider moves its paths, change its row and run `./install.sh`.
 
-This installs the Claude Code setup.
+Agent Desk runs Gemini in a private home folder. Desk carries `~/.gemini/GEMINI.md` and `~/.gemini/config/skills` into that folder itself (Linear DESK-129), so this repo only targets the standard paths.
 
-## Install Targets
+Codex also gets a config line, `project_doc_fallback_filenames = ["CLAUDE.md"]`, so it reads repos that still keep only a CLAUDE.md. Remove it from `platforms/codex/config.snippet.toml` and `install.sh` once no repo keeps a CLAUDE.md (Linear PLAT-196).
 
-| Target | Destination |
-|--------|-------------|
-| Claude global rules | `~/.claude/CLAUDE.md` |
-| Claude templates | `~/.claude/templates/` |
-| Codex global rules | `~/.codex/AGENTS.md` |
-| Codex templates | `~/.codex/templates/` |
-| Codex config merge | `~/.codex/config.toml` |
-| OpenCode global rules | `~/.config/opencode/AGENTS.md` |
-| OpenCode config | `~/.config/opencode/opencode.json` |
-| OpenCode templates | `~/.config/opencode/templates/` |
+## Skills
 
-Codex config is merged instead of replaced. The managed setting is:
+`skills.list` names each shared skill and its source folder. To share a skill:
 
-```toml
-project_doc_fallback_filenames = ["CLAUDE.md"]
-```
+1. Add a line to `skills.list` with the skill's name and its source folder.
+2. Run `./install.sh`.
 
-This lets Codex read older project-level `CLAUDE.md` files when no `AGENTS.md`
-exists.
+`doctor` lists each entry in a provider's skills folder that `skills.list` doesn't manage, so a skill installed by hand doesn't go unnoticed.
 
-## Project Profiles
+The skills under `skills/` here (`/plan`, `/tasks`, `/adr`, `/review`, `/tdd`, `/init-docs`, `/design-ingest`, `/managing-up`) are workflow source material for projects. They're deliberately not installed globally. `doctor` reports a global skill that shares one of their names.
 
-Profiles install project-level instruction files and companion templates.
+## Project profiles
+
+Profiles copy a starter `AGENTS.md`, plus companion files, into a project. The project then owns and edits that copy.
 
 ```bash
 ./install.sh list
-./install.sh profile generic ~/code/some-repo
 ./install.sh profile nextjs-webapp ~/code/my-app
 ```
 
-By default, profiles install both `AGENTS.md` and `CLAUDE.md`.
+Profiles install `AGENTS.md` only. Claude Code reads `AGENTS.md` when a folder has no `CLAUDE.md` (since 2.1.277), so projects keep no `CLAUDE.md`.
 
-Choose one instruction file type when needed:
-
-```bash
-./install.sh profile nextjs-webapp ~/code/my-app agents
-./install.sh profile nextjs-webapp ~/code/my-app claude
-```
-
-Commit installed profile files with the project. They are project source of
-truth, not machine-local state.
-
-## Benali Workspace
+## Benali workspace
 
 Clone and bootstrap the full Benali workspace (meta-repo plus every leaf repo):
 
@@ -127,77 +81,6 @@ Clone and bootstrap the full Benali workspace (meta-repo plus every leaf repo):
 ./install.sh workspace ~/code/Benali
 ```
 
-Requires `gh auth login` (private repos). Idempotent: an existing workspace is
-detected and the clone skipped; `bootstrap.sh` skips existing leaf repos.
+Requires `gh auth login` (private repos). It's safe to re-run: an existing workspace is detected and the clone is skipped, and `bootstrap.sh` skips existing leaf repos.
 
 See `docs/machine-setup.md` for the full new-machine sequence.
-
-## Workflow Source Files
-
-| Command | Purpose |
-|---------|---------|
-| `/init-docs` | Scaffold project docs |
-| `/plan` | Create a change plan |
-| `/tasks` | Track tasks |
-| `/adr` | Record an architecture decision |
-| `/review` | Review code for bugs and regressions |
-| `/tdd` | Test-driven development workflow |
-| `/design-ingest` | Extract design tokens from references |
-
-Workflow files are source material for project-specific setup.
-
-They are not installed globally by default. This prevents tools like Codex from
-seeing `/plan`, `/tasks`, `/adr`, and similar workflows in every unrelated
-session.
-
-Claude and Codex workflow source files live under `skills/*/SKILL.md`.
-
-OpenCode command source files live under `platforms/opencode/commands/*.md`.
-
-## Working Model
-
-The global files stay intentionally small and stack-agnostic.
-
-Project shape belongs in project profiles:
-
-- what to read at session start
-- what counts as done
-- test commands
-- code style
-- docs to maintain
-- reuse locations
-- approved patterns
-
-Use `AGENTS.md` for Codex and OpenCode projects. Keep `CLAUDE.md` for Claude
-Code compatibility. During migration, both can exist.
-
-## Migration From Separate Repos
-
-This repo supersedes the separate `open-code-setup` repo.
-
-Imported OpenCode assets:
-
-- `opencode.json`
-- `commands/*.md`
-- `templates/design_system.md`
-- AGENTS-style global rules
-
-The command files are retained as source material, not installed globally by
-default.
-
-The old OpenCode repo can remain as an archive after this repo is pushed and
-installed successfully.
-
-## Verification
-
-Run:
-
-```bash
-bash -n install.sh
-./install.sh --dry-run all
-./install.sh --verify claude
-./install.sh --verify codex
-./install.sh --verify opencode
-```
-
-`--verify` reports `OK`, `DRIFT`, or `MISSING` for managed files.

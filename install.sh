@@ -1,256 +1,198 @@
 #!/bin/bash
-# install.sh — Install unified agent setup
+# install.sh — Install Nick's personal agent setup for every provider.
+#
+# One global rules file (AGENTS.md) and one skills list (skills.list) are linked,
+# never copied, into each provider listed in providers.conf. A link can't drift:
+# editing ~/.claude/CLAUDE.md edits AGENTS.md in this repo.
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-MODE="prompt"
+MODE="install"
+PROVIDERS_FILE="$SCRIPT_DIR/providers.conf"
+SKILLS_FILE="$SCRIPT_DIR/skills.list"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+PROBLEMS=0
 
 usage() {
   cat <<'EOF'
 Usage:
-  ./install.sh [global|claude]                 Install Claude Code global config
-  ./install.sh codex                           Install Codex global config
-  ./install.sh opencode                        Install OpenCode global config
-  ./install.sh all                             Install Claude Code, Codex, and OpenCode globals
-  ./install.sh profile <name> [target] [kind]  Install a project profile
-                                               kind: both|agents|claude (default: both)
-  ./install.sh workspace [target-dir]          Clone + bootstrap the Benali workspace
-                                               (default target: ~/Projects/Benali)
-  ./install.sh list                            List available profiles
-  ./install.sh --verify <target>               Verify installed files
-  ./install.sh --sync <target>                 Overwrite managed files without prompting
-  ./install.sh --dry-run <target>              Show what would change
+  ./install.sh [all]                         Link the setup into every provider
+  ./install.sh <provider>                    Link one provider (see providers.conf)
+  ./install.sh doctor                        Check every link; changes nothing
+  ./install.sh --dry-run <provider|all>      Show what would change
+  ./install.sh profile <name> [target]       Copy a project profile (AGENTS.md)
+  ./install.sh list                          List profiles and providers
+  ./install.sh workspace [target-dir]        Clone + bootstrap the Benali workspace
+                                             (default target: ~/Projects/Benali)
 
-Targets:
-  claude, codex, opencode, all
-
-Examples:
-  ./install.sh
-  ./install.sh all
-  ./install.sh --verify all
-  ./install.sh --dry-run codex
-  ./install.sh profile nextjs-webapp ~/code/my-app both
-  ./install.sh workspace
+An existing file in a link's place is moved aside to <name>.bak-<time> first.
+A real folder in a skill link's place is never touched; doctor reports it.
 EOF
 }
 
-safe_copy() {
-  local src="$1"
-  local dest="$2"
-  local label="$3"
+expand() { local p="$1"; echo "${p/#\~/$HOME}"; }
+show() { local p="$1"; echo "${p/#$HOME/~}"; }
 
-  if [[ "$MODE" == "verify" ]]; then
-    if [[ ! -f "$dest" ]]; then
-      echo "MISSING  $label"
-    elif cmp -s "$src" "$dest"; then
-      echo "OK       $label"
-    else
-      echo "DRIFT    $label"
-    fi
-    return
+# Link dest -> src. Reports OK, LINKED, WOULD, MISSING, DRIFT, or BLOCKED.
+link() {
+  local src="$1" dest="$2" label
+  label="$(show "$dest")"
+
+  if [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
+    echo "OK       $label"; return
+  fi
+  if [[ ! -e "$src" ]]; then
+    echo "NOSOURCE $label -> $(show "$src") (source missing)"; PROBLEMS=$((PROBLEMS + 1)); return
   fi
 
+  if [[ "$MODE" == "doctor" ]]; then
+    if [[ ! -e "$dest" && ! -L "$dest" ]]; then echo "MISSING  $label"
+    elif [[ -d "$dest" && ! -L "$dest" ]]; then echo "BLOCKED  $label is a real folder, not a link"
+    else echo "DRIFT    $label is not a link to $(show "$src")"; fi
+    PROBLEMS=$((PROBLEMS + 1)); return
+  fi
   if [[ "$MODE" == "dry-run" ]]; then
-    echo "WOULD    $label -> $dest"
-    return
+    echo "WOULD    link $label -> $(show "$src")"; return
   fi
 
+  if [[ -d "$dest" && ! -L "$dest" ]]; then
+    echo "BLOCKED  $label is a real folder; move it aside by hand"; PROBLEMS=$((PROBLEMS + 1)); return
+  fi
   mkdir -p "$(dirname "$dest")"
-  if [[ -f "$dest" && "$MODE" == "prompt" ]]; then
-    read -r -p "⚠ $label already exists. Overwrite? [y/N] " answer
-    if [[ ! "$answer" =~ ^[Yy]$ ]]; then
-      echo "SKIP     $label"
-      return
-    fi
+  if [[ -f "$dest" && ! -L "$dest" ]]; then
+    mv "$dest" "$dest.bak-$STAMP"
+    echo "SAVED    $label -> $(show "$dest.bak-$STAMP")"
   fi
-
-  cp "$src" "$dest"
-  echo "COPIED   $label"
+  ln -sfn "$src" "$dest"
+  echo "LINKED   $label -> $(show "$src")"
 }
 
-list_profiles() {
-  shopt -s nullglob
-  local found=0
-  for d in "$SCRIPT_DIR"/profiles/*/; do
-    echo "  - $(basename "$d")"
-    found=1
-  done
-  shopt -u nullglob
-  if [[ "$found" -eq 0 ]]; then
-    echo "  (none found in $SCRIPT_DIR/profiles/)"
-  fi
-}
-
+# The repo's own workflow skills are source material for projects, never global.
 ensure_absent() {
-  local path="$1"
-  local label="$2"
-
-  if [[ "$MODE" == "verify" ]]; then
-    if [[ -e "$path" ]]; then
-      echo "DRIFT    $label should not be globally installed"
-    else
-      echo "OK       $label absent"
-    fi
-    return
-  fi
-
-  if [[ "$MODE" == "dry-run" ]]; then
-    echo "WOULD    remove $label if present"
-    return
-  fi
-
-  if [[ -e "$path" && "$MODE" == "sync" ]]; then
-    rm -rf "$path"
-    echo "REMOVED  $label"
-  fi
+  local path="$1" label
+  label="$(show "$path")"
+  [[ -e "$path" || -L "$path" ]] || return 0
+  # Report only: a same-named skill may be someone else's, so never delete it here.
+  echo "DRIFT    $label shares a name with this repo's project-only skill; remove it by hand if it's ours"
+  [[ "$MODE" == "doctor" ]] && PROBLEMS=$((PROBLEMS + 1))
+  return 0
 }
 
-ensure_global_workflows_absent() {
-  local platform="$1"
-  local root="$2"
-  local extension="$3"
+providers() { grep -Ev '^[[:space:]]*(#|$)' "$PROVIDERS_FILE"; }
+skills() { grep -Ev '^[[:space:]]*(#|$)' "$SKILLS_FILE"; }
 
-  shopt -s nullglob
-  for skill_dir in "$SCRIPT_DIR"/skills/*/; do
-    local name
-    name="$(basename "$skill_dir")"
-    case "$extension" in
-      skill)
-        ensure_absent "$root/$name" "$platform workflow: $name"
-        ;;
-      command)
-        ensure_absent "$root/$name.md" "$platform command: $name"
-        ;;
-    esac
+provider_row() {
+  providers | awk -v p="$1" '$1 == p { print; found = 1 } END { exit !found }'
+}
+
+# Skills folder entries that nothing here manages: report them so they get a home.
+report_unmanaged() {
+  local dir="$1" entry name
+  [[ -d "$dir" ]] || return 0
+  for entry in "$dir"/*; do
+    [[ -e "$entry" || -L "$entry" ]] || continue
+    name="$(basename "$entry")"
+    [[ "$name" == "synced" ]] && continue  # Claude's own synced skills
+    skills | awk -v n="$name" '$1 == n { found = 1 } END { exit !found }' && continue
+    [[ -d "$SCRIPT_DIR/skills/$name" ]] && continue
+    echo "NOTE     $(show "$entry") is not in skills.list"
   done
-  shopt -u nullglob
 }
 
-install_claude() {
-  local claude_dir="$HOME/.claude"
+install_provider() {
+  local name="$1" row rules skills_dir
+  row="$(provider_row "$name")" || { echo "Unknown provider: $name"; list; exit 1; }
+  rules="$(expand "$(echo "$row" | awk '{ print $2 }')")"
+  skills_dir="$(echo "$row" | awk '{ print $3 }')"
 
-  safe_copy "$SCRIPT_DIR/CLAUDE.md" "$claude_dir/CLAUDE.md" "~/.claude/CLAUDE.md"
-  safe_copy "$SCRIPT_DIR/templates/design_system.md" "$claude_dir/templates/design_system.md" "~/.claude/templates/design_system.md"
-  ensure_global_workflows_absent "Claude" "$claude_dir/skills" "skill"
+  echo "== $name"
+  link "$SCRIPT_DIR/AGENTS.md" "$rules"
+
+  if [[ "$skills_dir" != "-" ]]; then
+    skills_dir="$(expand "$skills_dir")"
+    while read -r skill src; do
+      link "$(expand "$src")" "$skills_dir/$skill"
+    done < <(skills)
+    for d in "$SCRIPT_DIR"/skills/*/; do ensure_absent "$skills_dir/$(basename "$d")"; done
+    [[ "$MODE" == "doctor" ]] && report_unmanaged "$skills_dir"
+  fi
+
+  case "$name" in
+    claude)
+      link "$SCRIPT_DIR/templates/design_system.md" "$HOME/.claude/templates/design_system.md"
+      ;;
+    codex)
+      link "$SCRIPT_DIR/templates/design_system.md" "$HOME/.codex/templates/design_system.md"
+      merge_codex_config
+      ;;
+    opencode)
+      # opencode.json is copied once, not linked: OpenCode writes to its own config.
+      local cfg="$HOME/.config/opencode/opencode.json"
+      if [[ ! -f "$cfg" && "$MODE" == "install" ]]; then
+        mkdir -p "$(dirname "$cfg")"; cp "$SCRIPT_DIR/platforms/opencode/opencode.json" "$cfg"; echo "COPIED   $(show "$cfg")"
+      fi
+      link "$SCRIPT_DIR/templates/design_system.md" "$HOME/.config/opencode/templates/design_system.md"
+      for f in "$SCRIPT_DIR"/skills/*/; do ensure_absent "$HOME/.config/opencode/commands/$(basename "$f").md"; done
+      ;;
+  esac
 }
 
+# Codex reads CLAUDE.md where a repo has no AGENTS.md. Remove this once no repo
+# keeps a CLAUDE.md (Linear PLAT-196).
 merge_codex_config() {
   local config_file="$HOME/.codex/config.toml"
   local desired='project_doc_fallback_filenames = ["CLAUDE.md"]'
 
-  if [[ "$MODE" == "verify" ]]; then
-    if [[ -f "$config_file" ]] && grep -Fqx "$desired" "$config_file"; then
-      echo "OK       ~/.codex/config.toml fallback"
-    else
-      echo "DRIFT    ~/.codex/config.toml fallback"
-    fi
-    return
+  # A top-level TOML key only counts above the first [table] header.
+  if [[ -f "$config_file" ]] && awk '/^\[/ { exit } { print }' "$config_file" | grep -Fqx "$desired"; then
+    echo "OK       ~/.codex/config.toml CLAUDE.md fallback"; return
   fi
-
-  if [[ "$MODE" == "dry-run" ]]; then
-    echo "WOULD    ensure ~/.codex/config.toml contains: $desired"
-    return
-  fi
-
-  mkdir -p "$(dirname "$config_file")"
-  touch "$config_file"
-
-  if grep -Eq '^project_doc_fallback_filenames[[:space:]]*=' "$config_file"; then
-    if grep -Fqx "$desired" "$config_file"; then
-      echo "OK       ~/.codex/config.toml fallback"
-    elif [[ "$MODE" == "sync" ]]; then
-      perl -0pi -e 's/^project_doc_fallback_filenames\s*=.*$/project_doc_fallback_filenames = ["CLAUDE.md"]/m' "$config_file"
-      echo "UPDATED  ~/.codex/config.toml fallback"
-    else
-      echo "SKIP     ~/.codex/config.toml fallback differs; use --sync codex to replace it"
-    fi
-  else
-    printf '\n%s\n' "$desired" >> "$config_file"
-    echo "ADDED    ~/.codex/config.toml fallback"
-  fi
-}
-
-install_codex() {
-  safe_copy "$SCRIPT_DIR/AGENTS.md" "$HOME/.codex/AGENTS.md" "~/.codex/AGENTS.md"
-  safe_copy "$SCRIPT_DIR/templates/design_system.md" "$HOME/.codex/templates/design_system.md" "~/.codex/templates/design_system.md"
-  merge_codex_config
-  ensure_global_workflows_absent "Codex" "$HOME/.agents/skills" "skill"
-}
-
-install_opencode() {
-  local opencode_dir="$HOME/.config/opencode"
-
-  safe_copy "$SCRIPT_DIR/platforms/opencode/opencode.json" "$opencode_dir/opencode.json" "~/.config/opencode/opencode.json"
-  safe_copy "$SCRIPT_DIR/AGENTS.md" "$opencode_dir/AGENTS.md" "~/.config/opencode/AGENTS.md"
-  safe_copy "$SCRIPT_DIR/templates/design_system.md" "$opencode_dir/templates/design_system.md" "~/.config/opencode/templates/design_system.md"
-  ensure_global_workflows_absent "OpenCode" "$opencode_dir/commands" "command"
+  case "$MODE" in
+    doctor) echo "DRIFT    ~/.codex/config.toml CLAUDE.md fallback is missing or inside a [table]"; PROBLEMS=$((PROBLEMS + 1)) ;;
+    dry-run) echo "WOULD    put at the top of ~/.codex/config.toml: $desired" ;;
+    install)
+      mkdir -p "$(dirname "$config_file")"; touch "$config_file"
+      cp "$config_file" "$config_file.bak-$STAMP"
+      { printf '%s\n' "$desired"; grep -Ev '^project_doc_fallback_filenames[[:space:]]*=' "$config_file"; } > "$config_file.tmp"
+      mv "$config_file.tmp" "$config_file"; chmod 600 "$config_file"
+      echo "UPDATED  ~/.codex/config.toml CLAUDE.md fallback moved to the top (backup: config.toml.bak-$STAMP)"
+      ;;
+  esac
 }
 
 install_all() {
-  install_claude
-  install_codex
-  install_opencode
+  local name
+  for name in $(providers | awk '{ print $1 }'); do install_provider "$name"; done
+}
+
+list() {
+  echo "Providers:"; providers | awk '{ print "  - " $1 }'
+  echo "Profiles:"
+  local d; for d in "$SCRIPT_DIR"/profiles/*/; do echo "  - $(basename "$d")"; done
 }
 
 install_profile() {
-  local profile_name="$1"
-  local target_dir="${2:-.}"
-  local kind="${3:-both}"
-
-  if [[ -z "$profile_name" ]]; then
-    echo "Error: profile name is required."
-    echo
-    echo "Available profiles:"
-    list_profiles
-    exit 1
-  fi
-
+  local profile_name="$1" target_dir="${2:-.}"
   local profile_dir="$SCRIPT_DIR/profiles/$profile_name"
-  if [[ ! -d "$profile_dir" ]]; then
-    echo "Error: profile '$profile_name' not found at $profile_dir"
-    echo
-    echo "Available profiles:"
-    list_profiles
-    exit 1
-  fi
 
+  if [[ -z "$profile_name" || ! -d "$profile_dir" ]]; then
+    echo "Error: profile '$profile_name' not found."; list; exit 1
+  fi
   if [[ ! -d "$target_dir" ]]; then
-    echo "Error: target directory '$target_dir' does not exist."
-    exit 1
+    echo "Error: target directory '$target_dir' does not exist."; exit 1
   fi
-
   target_dir="$(cd "$target_dir" && pwd)"
 
-  case "$kind" in
-    both|agents|claude)
-      ;;
-    *)
-      echo "Error: profile kind must be one of: both, agents, claude"
-      exit 1
-      ;;
-  esac
-
-  echo "Installing profile '$profile_name' to $target_dir ($kind)"
-
-  shopt -s nullglob
+  # Profiles are copied, not linked: a project owns and edits its own AGENTS.md.
+  local f dest
   for f in "$profile_dir"/*; do
-    if [[ ! -f "$f" ]]; then
-      continue
-    fi
-
-    local fname
-    fname="$(basename "$f")"
-
-    case "$fname:$kind" in
-      CLAUDE.md:agents|AGENTS.md:claude)
-        continue
-        ;;
-    esac
-
-    safe_copy "$f" "$target_dir/$fname" "$target_dir/$fname"
+    [[ -f "$f" ]] || continue
+    dest="$target_dir/$(basename "$f")"
+    if [[ -e "$dest" ]]; then echo "SKIP     $dest exists"; continue; fi
+    if [[ "$MODE" == "dry-run" ]]; then echo "WOULD    copy $dest"; continue; fi
+    cp "$f" "$dest"; echo "COPIED   $dest"
   done
-  shopt -u nullglob
 }
 
 WORKSPACE_REPO="theNickNance/benali-workspace"
@@ -278,7 +220,7 @@ is_workspace_repo() {
 install_workspace() {
   local target_dir="${1:-$HOME/Projects/Benali}"
 
-  if [[ "$MODE" == "verify" ]]; then
+  if [[ "$MODE" == "doctor" ]]; then
     if [[ -d "$target_dir" ]] && is_workspace_repo "$target_dir"; then
       echo "OK       workspace at $target_dir"
     else
@@ -333,53 +275,25 @@ install_workspace() {
   "$target_dir/bootstrap.sh"
 }
 
-case "${1:-}" in
-  --verify)
-    MODE="verify"
-    shift
-    ;;
-  --sync)
-    MODE="sync"
-    shift
-    ;;
-  --dry-run)
-    MODE="dry-run"
-    shift
-    ;;
-esac
+if [[ "${1:-}" == "--dry-run" ]]; then MODE="dry-run"; shift; fi
 
-COMMAND="${1:-claude}"
+COMMAND="${1:-all}"
 
 case "$COMMAND" in
-  global|claude)
-    install_claude
-    ;;
-  codex)
-    install_codex
-    ;;
-  opencode)
-    install_opencode
-    ;;
-  all)
-    install_all
-    ;;
-  profile)
-    install_profile "${2:-}" "${3:-.}" "${4:-both}"
-    ;;
-  workspace)
-    install_workspace "${2:-}"
-    ;;
-  list)
-    echo "Available profiles:"
-    list_profiles
-    ;;
-  -h|--help|help)
-    usage
-    ;;
-  *)
-    echo "Unknown command: $COMMAND"
+  all) install_all ;;
+  doctor)
+    MODE="doctor"; install_all
     echo
-    usage
-    exit 1
+    if [[ "$PROBLEMS" -eq 0 ]]; then echo "doctor: all good"; else echo "doctor: $PROBLEMS problem(s). Run ./install.sh to fix links."; exit 1; fi
+    ;;
+  profile) install_profile "${2:-}" "${3:-.}" ;;
+  workspace) install_workspace "${2:-}" ;;
+  list) list ;;
+  -h|--help|help) usage ;;
+  *)
+    if provider_row "$COMMAND" >/dev/null; then install_provider "$COMMAND"; else echo "Unknown command: $COMMAND"; echo; usage; exit 1; fi
     ;;
 esac
+
+[[ "$MODE" == "install" && "$PROBLEMS" -gt 0 ]] && { echo; echo "$PROBLEMS problem(s) need a hand fix (see BLOCKED / NOSOURCE above)."; exit 1; }
+exit 0

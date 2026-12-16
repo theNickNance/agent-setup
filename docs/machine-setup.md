@@ -20,7 +20,8 @@ cd ~/Projects/Personal/Tooling/claude-code-setup
 ./install.sh all
 ```
 
-This installs Claude Code, Codex, and OpenCode globals.
+This links the global rules and shared skills into Claude Code, Codex, OpenCode,
+and Gemini. Run `./install.sh doctor` afterwards to check every link.
 
 ## 3. Benali workspace
 
@@ -47,6 +48,6 @@ output over this list if they differ.
 
 ## 5. Workspace root context
 
-`~/Projects/AGENTS.md` (with its `CLAUDE.md` symlink and `MAP.md`) sits outside
+`~/Projects/AGENTS.md` (with `MAP.md`) sits outside
 any repo — copy it manually. Its content can be recreated from
 [[workspace-context-setup-prompt]] if the old machine is gone.

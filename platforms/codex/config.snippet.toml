@@ -1,5 +1,7 @@
-# Codex user config additions managed by this repo.
-# Merge into ~/.codex/config.toml instead of replacing the whole file.
+# Codex user config managed by install.sh. It is merged into
+# ~/.codex/config.toml, never replacing the whole file.
 
-# Let Codex read legacy Claude project profiles when no AGENTS.md exists.
+# Read CLAUDE.md where a repo has no AGENTS.md. It must be a top-level key, above
+# the first [table], or Codex ignores it. Remove once no repo keeps a CLAUDE.md
+# (Linear PLAT-196).
 project_doc_fallback_filenames = ["CLAUDE.md"]
